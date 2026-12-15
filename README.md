@@ -1,0 +1,2 @@
+# Saif-Ali-Roll-Number-2k26-CSM-150.-Shahzaib-Ali-Rol-Number-2k26-CSM-117
+Inventory Billing System (OOP) ​Submitted By: ​Name: Saif Ali | Roll Number: 2k26/CSM/150 ​Name: Shahzaib Ali | Roll Number: 2k26/CSM/117 ​Overview ​The Inventory Billing System is an Object-Oriented Programming (OOP) application that automates stock control and customer invoicing for retail operations. Manual registers and spreadsheets cause cal
