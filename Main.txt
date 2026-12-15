@@ -1,0 +1,319 @@
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
+
+// Inventory Billing System - Java OOP
+// Compile: javac Main.java
+// Run:     java Main
+
+public class Main {
+    private static final Scanner input = new Scanner(System.in);
+    private static final Inventory inventory = new Inventory();
+    private static final List<Sale> sales = new ArrayList<>();
+
+    public static void main(String[] args) {
+        // Sample products make the project easy to test.
+        inventory.addProduct(new Product(101, "Notebook", 150.00, 30));
+        inventory.addProduct(new Product(102, "Pen", 30.00, 100));
+        inventory.addProduct(new ElectronicProduct(103, "USB Drive", 850.00, 15));
+
+        int choice;
+        do {
+            System.out.println("\\n========== INVENTORY BILLING SYSTEM ==========");
+            System.out.println("1. Add Product");
+            System.out.println("2. View All Products");
+            System.out.println("3. Search Product");
+            System.out.println("4. Update Product");
+            System.out.println("5. Delete Product");
+            System.out.println("6. Generate Customer Bill");
+            System.out.println("7. View Sales History");
+            System.out.println("0. Exit");
+            choice = readInt("Enter choice: ");
+
+            switch (choice) {
+                case 1: addProduct(); break;
+                case 2: inventory.viewProducts(); break;
+                case 3: searchProduct(); break;
+                case 4: updateProduct(); break;
+                case 5: deleteProduct(); break;
+                case 6: generateBill(); break;
+                case 7: viewSales(); break;
+                case 0: System.out.println("Thank you for using the system."); break;
+                default: System.out.println("Invalid choice. Please try again.");
+            }
+        } while (choice != 0);
+
+        input.close();
+    }
+
+    private static void addProduct() {
+        System.out.println("\\n--- Add Product ---");
+        int id = readInt("Product ID: ");
+        if (inventory.findProduct(id) != null) {
+            System.out.println("A product with this ID already exists.");
+            return;
+        }
+        String name = readText("Product name: ");
+        double price = readDouble("Unit price: ");
+        int quantity = readInt("Opening stock quantity: ");
+        if (price < 0 || quantity < 0) {
+            System.out.println("Price and quantity cannot be negative.");
+            return;
+        }
+        String type = readText("Is it an electronic product? (y/n): ");
+        Product product = type.equalsIgnoreCase("y")
+                ? new ElectronicProduct(id, name, price, quantity)
+                : new Product(id, name, price, quantity);
+        inventory.addProduct(product);
+        System.out.println("Product added successfully.");
+    }
+
+    private static void searchProduct() {
+        int id = readInt("Enter product ID to search: ");
+        Product product = inventory.findProduct(id);
+        if (product == null) System.out.println("Product not found.");
+        else product.display();
+    }
+
+    private static void updateProduct() {
+        int id = readInt("Enter product ID to update: ");
+        Product product = inventory.findProduct(id);
+        if (product == null) {
+            System.out.println("Product not found.");
+            return;
+        }
+        System.out.println("Leave the name blank to keep the current name.");
+        String name = readText("New name [" + product.getName() + "]: ");
+        if (!name.isEmpty()) product.setName(name);
+
+        double price = readDouble("New price (enter -1 to keep " + product.getPrice() + "): ");
+        if (price >= 0) product.setPrice(price);
+
+        int stock = readInt("New stock (enter -1 to keep " + product.getQuantity() + "): ");
+        if (stock >= 0) product.setQuantity(stock);
+
+        System.out.println("Product updated successfully.");
+    }
+
+    private static void deleteProduct() {
+        int id = readInt("Enter product ID to delete: ");
+        if (inventory.deleteProduct(id)) System.out.println("Product deleted.");
+        else System.out.println("Product not found.");
+    }
+
+    private static void generateBill() {
+        System.out.println("\\n--- Generate Customer Bill ---");
+        String customerName = readText("Customer name: ");
+        List<BillItem> items = new ArrayList<>();
+
+        while (true) {
+            int id = readInt("Enter product ID (0 to finish): ");
+            if (id == 0) break;
+
+            Product product = inventory.findProduct(id);
+            if (product == null) {
+                System.out.println("Product not found.");
+                continue;
+            }
+            product.display();
+            int qty = readInt("Quantity: ");
+            if (qty <= 0) {
+                System.out.println("Quantity must be greater than zero.");
+                continue;
+            }
+            if (qty > product.getQuantity()) {
+                System.out.println("Insufficient stock. Available: " + product.getQuantity());
+                continue;
+            }
+
+            product.setQuantity(product.getQuantity() - qty);
+            items.add(new BillItem(product.getName(), product.getPrice(), qty));
+            System.out.println("Added to bill.");
+        }
+
+        if (items.isEmpty()) {
+            System.out.println("No items added. Bill cancelled.");
+            return;
+        }
+
+        double subtotal = 0;
+        for (BillItem item : items) subtotal += item.getLineTotal();
+
+        double discountPercent = readDouble("Discount percentage (0-100): ");
+        if (discountPercent < 0 || discountPercent > 100) {
+            System.out.println("Invalid discount. Discount set to 0%.");
+            discountPercent = 0;
+        }
+        double discount = subtotal * discountPercent / 100.0;
+        double total = subtotal - discount;
+
+        Sale sale = new Sale(customerName, items, subtotal, discount, total);
+        sales.add(sale);
+        sale.printReceipt();
+    }
+
+    private static void viewSales() {
+        if (sales.isEmpty()) {
+            System.out.println("No sales recorded yet.");
+            return;
+        }
+        System.out.println("\\n--- Sales History ---");
+        for (int i = 0; i < sales.size(); i++) {
+            Sale sale = sales.get(i);
+            System.out.printf("%d. Customer: %s | Total: Rs. %.2f%n",
+                    i + 1, sale.getCustomerName(), sale.getTotal());
+        }
+    }
+
+    private static int readInt(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Integer.parseInt(input.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a whole number.");
+            }
+        }
+    }
+
+    private static double readDouble(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            try {
+                return Double.parseDouble(input.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Please enter a valid number.");
+            }
+        }
+    }
+
+    private static String readText(String prompt) {
+        System.out.print(prompt);
+        return input.nextLine().trim();
+    }
+}
+
+// Encapsulation: product data is private and accessed through methods.
+class Product {
+    private int id;
+    private String name;
+    private double price;
+    private int quantity;
+
+    public Product(int id, String name, double price, int quantity) {
+        this.id = id;
+        this.name = name;
+        this.price = price;
+        this.quantity = quantity;
+    }
+
+    public int getId() { return id; }
+    public String getName() { return name; }
+    public double getPrice() { return price; }
+    public int getQuantity() { return quantity; }
+
+    public void setName(String name) { this.name = name; }
+    public void setPrice(double price) { this.price = price; }
+    public void setQuantity(int quantity) { this.quantity = quantity; }
+
+    // Overridden by ElectronicProduct (runtime polymorphism).
+    public String getCategory() { return "General"; }
+
+    public void display() {
+        System.out.printf("ID: %d | Name: %s | Category: %s | Price: Rs. %.2f | Stock: %d%n",
+                id, name, getCategory(), price, quantity);
+    }
+}
+
+// Inheritance: ElectronicProduct extends Product.
+class ElectronicProduct extends Product {
+    public ElectronicProduct(int id, String name, double price, int quantity) {
+        super(id, name, price, quantity);
+    }
+
+    @Override
+    public String getCategory() { return "Electronic"; }
+}
+
+class Inventory {
+    private final List<Product> products = new ArrayList<>();
+
+    public void addProduct(Product product) { products.add(product); }
+
+    public Product findProduct(int id) {
+        for (Product product : products) {
+            if (product.getId() == id) return product;
+        }
+        return null;
+    }
+
+    public boolean deleteProduct(int id) {
+        Product product = findProduct(id);
+        if (product == null) return false;
+        products.remove(product);
+        return true;
+    }
+
+    public void viewProducts() {
+        if (products.isEmpty()) {
+            System.out.println("Inventory is empty.");
+            return;
+        }
+        System.out.println("\\n--- Current Inventory ---");
+        for (Product product : products) product.display();
+    }
+}
+
+class BillItem {
+    private final String productName;
+    private final double unitPrice;
+    private final int quantity;
+
+    public BillItem(String productName, double unitPrice, int quantity) {
+        this.productName = productName;
+        this.unitPrice = unitPrice;
+        this.quantity = quantity;
+    }
+
+    public double getLineTotal() { return unitPrice * quantity; }
+
+    public void display() {
+        System.out.printf("%-20s %5d x Rs. %8.2f = Rs. %9.2f%n",
+                productName, quantity, unitPrice, getLineTotal());
+    }
+}
+
+class Sale {
+    private final String customerName;
+    private final List<BillItem> items;
+    private final double subtotal;
+    private final double discount;
+    private final double total;
+
+    public Sale(String customerName, List<BillItem> items,
+                double subtotal, double discount, double total) {
+        this.customerName = customerName;
+        this.items = new ArrayList<>(items);
+        this.subtotal = subtotal;
+        this.discount = discount;
+        this.total = total;
+    }
+
+    public String getCustomerName() { return customerName; }
+    public double getTotal() { return total; }
+
+    public void printReceipt() {
+        System.out.println("\\n================ CUSTOMER RECEIPT ================");
+        System.out.println("Customer: " + customerName);
+        System.out.println("--------------------------------------------------");
+        System.out.printf("%-20s %5s   %-12s   %-12s%n",
+                "Product", "Qty", "Unit Price", "Line Total");
+        for (BillItem item : items) item.display();
+        System.out.println("--------------------------------------------------");
+        System.out.printf("Subtotal:             Rs. %10.2f%n", subtotal);
+        System.out.printf("Discount:              Rs. %10.2f%n", discount);
+        System.out.printf("Grand Total:           Rs. %10.2f%n", total);
+        System.out.println("==================================================");
+        System.out.println("Thank you for shopping!");
+    }
+}
